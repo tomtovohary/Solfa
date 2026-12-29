@@ -1,0 +1,99 @@
+<!doctype html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Mpanoratra Solfa</title><link rel="manifest" href="manifest.json"><link rel="apple-touch-icon" href="icon.png"><meta name="theme-color" content="#14523f">
+<style>
+:root{--bg:#eef2ef;--paper:#fff;--ink:#17201c;--acc:#14523f;--hi:#ffe08a}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px system-ui,sans-serif;padding-bottom:310px}
+header,main{max-width:900px;margin:auto;padding:8px}
+input,select,textarea,button{font:inherit;padding:7px;border:1px solid #9bb0a6;border-radius:5px;background:#fff;color:#17201c}
+button{cursor:pointer;touch-action:manipulation}button.on{background:var(--acc);color:#fff}
+.row{display:flex;flex-wrap:wrap;gap:5px;margin-bottom:6px}.row>input{flex:1;min-width:110px}
+#sheet{background:var(--paper);padding:14px;font-family:Georgia,serif}
+h1{margin:0;text-align:center;font-size:22px}.meta{display:flex;justify-content:space-between;margin:8px 0;gap:8px}
+#score{display:flex;flex-wrap:wrap;row-gap:18px}
+.m{display:grid;flex:1 0 auto;border-right:1.5px solid #000;align-content:start;max-width:100%}
+.c{min-width:0;white-space:nowrap;cursor:pointer;line-height:1.5;padding-right:3px}
+.c b{font-weight:600;font-size:17px}.c i{color:#555;margin-right:2px}.c small{display:block;font:12px Georgia;min-height:15px}
+.c em{font-size:11px;vertical-align:super}.cur{background:var(--hi)}.v{font-weight:700;padding-right:6px;line-height:1.5}
+#verses{white-space:pre-wrap;margin-top:16px}
+#kb{position:fixed;left:0;right:0;bottom:0;background:#d9e3de;padding:6px 6px calc(6px + env(safe-area-inset-bottom));border-top:2px solid var(--acc)}
+#kb>div{display:flex;gap:4px;max-width:900px;margin:0 auto 4px}#kb button{flex:1;padding:8px 2px;min-width:0}
+#kb .n button{font:bold 20px Georgia}
+@media print{@page{size:A4;margin:12mm}header,#kb{display:none}body{background:#fff;padding:0}main{max-width:none;padding:0}#sheet{padding:0}.cur{background:none}.m{break-inside:avoid}}
+</style></head><body>
+<header>
+<div class="row"><input id="title" placeholder="Lohateny / Titre"><input id="author" placeholder="Mpamorona / Auteur"></div>
+<div class="row"><select id="key" aria-label="Tonalité"></select><select id="sig" aria-label="Mesure"><option>2/4</option><option>3/4</option><option selected>4/4</option><option>6/8</option></select><input id="tempo" placeholder="Tempo"></div>
+<div class="row"><button id="save">Tahirizo / Exporter</button><button id="open">Sokafy / Ouvrir</button><button id="pdf">PDF / Imprimer</button><button id="new">Vaovao / Nouveau</button><input type="file" id="file" accept=".json" hidden></div>
+<textarea id="extra" rows="3" style="width:100%" placeholder="Andininy hafa / Autres couplets"></textarea>
+<div id="msg" role="status"></div>
+</header>
+<main><div id="sheet"><h1 id="ht"></h1><div class="meta"><b id="hk"></b><span id="ha"></span></div><div id="score"></div><div id="verses"></div></div></main>
+<div id="kb">
+<div id="voices"></div>
+<div class="n" id="notes"></div>
+<div id="alts"></div>
+<div id="opts"></div>
+<div><input id="lyr" placeholder="Tononkira / Parole de la note" style="flex:2;min-width:0"><select id="mk" aria-label="Signe" style="flex:1;min-width:0"></select></div>
+</div>
+<script>
+const $=id=>document.getElementById(id);
+const blank=()=>({title:"",author:"",key:"C",sig:"4/4",tempo:"",extra:"",voices:["S","A","T","B"].map(n=>({n,t:[]}))});
+let S=blank(),v=0,cur=0,dur=4,oct=0,hist=[];
+try{const x=JSON.parse(localStorage.getItem("solfa"));if(x&&x.voices)S=x}catch(e){}
+const say=t=>$("msg").textContent=t;
+const store=()=>{try{localStorage.setItem("solfa",JSON.stringify(S))}catch(e){say("Sauvegarde impossible : exportez le fichier.")}};
+const snap=()=>{hist.push(JSON.stringify(S));if(hist.length>100)hist.shift()};
+const T=()=>S.voices[v].t;
+"C Db D Eb E F F# G Ab A Bb B".split(" ").forEach(k=>$("key").add(new Option("DO DIA "+k,k)));
+["Signe…","p","mp","mf","f","ff","<",">","𝄐","‖:",":‖","D.C.","D.S.","Fin","⌒ liaison"].forEach((s,i)=>$("mk").add(new Option(s,i?s:"")));
+function put(n){snap();T().splice(cur,0,{n,o:"drmfslt-".includes(n[0])?oct:0,d:dur,l:"",k:""});cur++;render()}
+function del(){if(!cur)return;snap();T().splice(--cur,1);render()}
+function btn(box,label,fn,on){const b=document.createElement("button");b.textContent=label;if(on)b.className="on";b.onclick=fn;$(box).append(b)}
+function keys(){["voices","notes","alts","opts"].forEach(i=>$(i).innerHTML="");
+S.voices.forEach((x,i)=>btn("voices",x.n,()=>{v=i;cur=x.t.length;render()},i==v));
+btn("voices","+ voix",()=>{const n=prompt("Nom de la voix");if(n){snap();S.voices.push({n,t:[]});v=S.voices.length-1;cur=0;render()}});
+btn("voices","− voix",()=>{if(S.voices.length>1&&confirm("Supprimer la voix "+S.voices[v].n+" ?")){snap();S.voices.splice(v,1);v=0;cur=T().length;render()}});
+[..."drmfslt"].forEach(n=>btn("notes",n,()=>put(n)));
+["di","ri","fi","si","ta"].forEach(n=>btn("alts",n,()=>put(n)));
+btn("alts","Autre",()=>{const n=prompt("Écrivez l’altération (ex. de, ma)");if(n)put(n.trim())});
+btn("alts","Silence",()=>put(""));btn("alts","Tenue −",()=>put("-"));
+[[4,"1"],[2,"½"],[1,"¼"]].forEach(([d,l])=>btn("opts",l,()=>{dur=d;render()},dur==d));
+btn("opts","Aigu ’",()=>{oct=oct==1?0:1;render()},oct==1);btn("opts","Grave ₁",()=>{oct=oct==-1?0:-1;render()},oct==-1);
+btn("opts","◀",()=>{cur=Math.max(0,cur-1);render()});btn("opts","▶",()=>{cur=Math.min(T().length,cur+1);render()});
+btn("opts","⌫",del);btn("opts","↶",()=>{if(hist.length){S=JSON.parse(hist.pop());v=Math.min(v,S.voices.length-1);cur=T().length;render()}})}
+function layout(){const[a]=S.sig.split("/").map(Number),M=a*4,ms=[];
+S.voices.forEach((x,vi)=>{let p=0;x.t.forEach((t,i)=>{if(p%M+t.d>M)p+=M-p%M;const m=Math.floor(p/M);(ms[m]=ms[m]||[]).push({vi,i,t,at:p%M});p+=t.d});
+if(vi==v){let q=0;x.t.slice(0,cur).forEach(t=>{if(q%M+t.d>M)q+=M-q%M;q+=t.d});const m=Math.floor(q/M);(ms[m]=ms[m]||[]).push({vi,i:x.t.length,at:q%M,end:cur==x.t.length})}});
+return{M,ms}}
+function render(){for(const k of["title","author","key","sig","tempo","extra"])if($(k).value!==S[k])$(k).value=S[k];
+$("ht").textContent=S.title;$("ha").textContent=S.author;$("hk").textContent="DO DIA "+S.key+"  "+S.sig+(S.tempo?"  "+S.tempo:"");$("verses").textContent=S.extra;
+const{M,ms}=layout(),sc=$("score");sc.innerHTML="";
+for(let m=0;m<ms.length;m++){const g=document.createElement("div");g.className="m";g.style.gridTemplateColumns=`${m?"":"auto "}repeat(${M},minmax(9px,1fr))`;
+const off=m?1:2;
+S.voices.forEach((x,vi)=>{if(!m){const e=document.createElement("div");e.className="v";e.textContent=x.n;e.style.gridArea=`${vi+1}/1`;g.append(e)}
+(ms[m]||[]).filter(c=>c.vi==vi&&(c.t||c.end)).forEach(c=>{const e=document.createElement("div"),t=c.t;e.className="c"+(vi==v&&(t?c.i==cur:true)?" cur":"");
+const at=c.at,mid=(S.sig=="4/4"&&at==8)||(S.sig=="6/8"&&at==12);
+const sep=at==0?"":mid?"!":at%4==0?":":at%2==0?".":",";
+e.style.gridArea=`${vi+1}/${at+off}/auto/span ${t?Math.min(t.d,M-at):1}`;
+const i=document.createElement("i");i.textContent=sep;e.append(i);
+if(t){const b=document.createElement("b");b.textContent=t.n+(t.o==1?"’":t.o==-1?"₁":"");const k=document.createElement("em");k.textContent=t.k;const l=document.createElement("small");l.textContent=t.l;e.append(b,k,l)}
+e.onclick=()=>{v=vi;cur=c.i;render()};g.append(e)})});
+sc.append(g)}
+const s=T()[cur]||T()[cur-1];$("lyr").value=s?s.l:"";$("mk").value=s?s.k:"";keys();store()}
+const sel=()=>T()[cur]||T()[cur-1];
+$("lyr").onchange=e=>{const s=sel();if(s){snap();s.l=e.target.value;render()}};
+$("mk").onchange=e=>{const s=sel();if(s){snap();s.k=e.target.value;render()}};
+for(const k of["title","author","key","sig","tempo","extra"])$(k).oninput=e=>{S[k]=e.target.value;render()};
+$("save").onclick=()=>{const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([JSON.stringify(S)],{type:"application/json"}));a.download=(S.title||"solfa")+".json";a.click()};
+$("open").onclick=()=>$("file").click();
+$("file").onchange=async e=>{try{const x=JSON.parse(await e.target.files[0].text());if(!Array.isArray(x.voices)||!x.voices.length)throw 0;snap();S={...blank(),...x};v=0;cur=T().length;render();say("Partition ouverte.")}catch(_){say("Ce fichier n’est pas une partition valide.")}e.target.value=""};
+$("pdf").onclick=()=>print();
+$("new").onclick=()=>{if(confirm("Effacer la partition en cours ? Exportez-la d’abord.")){snap();S=blank();v=cur=0;render()}};
+onkeydown=e=>{if(/INPUT|TEXTAREA|SELECT/.test(e.target.tagName)||e.ctrlKey||e.metaKey)return;const k=e.key;
+if(k.length==1&&"drmfslt".includes(k))put(k);else if(k=="-")put("-");else if(k==" "){e.preventDefault();put("")}else if(k=="Backspace")del();
+else if(k=="ArrowLeft"){cur=Math.max(0,cur-1);render()}else if(k=="ArrowRight"){cur=Math.min(T().length,cur+1);render()}
+else if("124".includes(k)){dur={1:4,2:2,4:1}[k];render()}else if(k=="'"){oct=oct==1?0:1;render()}else if(k==","){oct=oct==-1?0:-1;render()}};
+cur=T().length;render();
+if("serviceWorker"in navigator&&location.protocol.startsWith("http"))navigator.serviceWorker.register("sw.js");
+</script></body></html>
