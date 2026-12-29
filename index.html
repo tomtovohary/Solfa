@@ -20,13 +20,32 @@ h1{margin:0;text-align:center;font-size:22px}.meta{display:flex;justify-content:
 #kb>div{display:flex;gap:4px;max-width:900px;margin:0 auto 4px}#kb button{flex:1;padding:8px 2px;min-width:0}
 #kb .n button{font:bold 20px Georgia}
 @media print{@page{size:A4;margin:12mm}header,#kb{display:none}body{background:#fff;padding:0}main{max-width:none;padding:0}#sheet{padding:0}.cur{background:none}.m{break-inside:avoid}}
+
+#sheet{width:210mm;min-height:297mm;padding:12mm;margin:auto;box-shadow:0 4px 24px #0003;background:#fff repeating-linear-gradient(transparent 0 272.6mm,#d66 272.6mm 273mm) 0 12mm/100% 273mm;color:#000}
+main{overflow-x:auto;max-width:100%}
+#score{display:grid;row-gap:26px}.m{border-right:3px solid #000;padding:2px 6px}.m:first-child{border-left:3px solid #000}
+button,select,input,textarea{border-radius:10px;border-color:#c9d5cf}
+button.on{background:var(--acc);border-color:var(--acc)}
+#kb{background:#17231e;border:0;border-radius:20px 20px 0 0;box-shadow:0 -6px 24px #0004;padding-top:10px}
+#kb>div{gap:6px;margin-bottom:6px}#kb button,#kb input,#kb select{border:0;background:#2b3c34;color:#fff;box-shadow:0 2px 0 #0007;min-height:38px}
+#kb .n button{background:#fff;color:#17231e;min-height:48px}
+#kb button.on{background:#ffd45c;color:#17231e}#kb button:active{transform:translateY(2px);box-shadow:none}
+@media print{html,body{background:#fff}#sheet{zoom:1!important;width:auto;min-height:0;padding:0;box-shadow:none;background:none}main{overflow:visible}body{padding:0!important}}
+#bar{display:flex;gap:6px;align-items:center;position:fixed;top:6px;right:6px;z-index:2;background:var(--bg);padding:4px;border-radius:12px;box-shadow:0 2px 10px #0003}header{padding-top:58px!important}#bar button{min-width:44px}
+summary{cursor:pointer;padding:6px 0;font-weight:600}
+main{overflow:visible;max-width:none;width:max-content;min-width:100%}header{position:sticky;left:0}
+#ht{min-height:28px}#ht:empty::before{content:"Titre";color:#999}
+@media print{main{width:auto;min-width:0}}
 </style></head><body>
 <header>
+<div id="bar"><button id="zo" aria-label="Dézoomer">−</button><button id="zf">Page entière</button><button id="zi" aria-label="Zoomer">+</button><span id="zv"></span></div>
+<details><summary>Titre, mesure et fichiers</summary>
 <div class="row"><input id="title" placeholder="Lohateny / Titre"><input id="author" placeholder="Mpamorona / Auteur"></div>
-<div class="row"><select id="key" aria-label="Tonalité"></select><select id="sig" aria-label="Mesure"><option>2/4</option><option>3/4</option><option selected>4/4</option><option>6/8</option></select><input id="tempo" placeholder="Tempo"></div>
+<div class="row"><select id="key" aria-label="Tonalité"></select><select id="sig" aria-label="Mesure"><option>2/4</option><option>3/4</option><option selected>4/4</option><option>5/4</option><option>6/4</option><option>7/4</option><option>2/2</option><option>3/2</option><option>3/8</option><option>6/8</option><option>9/8</option><option>12/8</option></select><select id="per" aria-label="Mesures par ligne"><option value="2">2 mesures/ligne</option><option value="3">3 mesures/ligne</option><option value="4">4 mesures/ligne</option><option value="6">6 mesures/ligne</option></select><input id="tempo" placeholder="Tempo"></div>
 <div class="row"><button id="save">Tahirizo / Exporter</button><button id="open">Sokafy / Ouvrir</button><button id="pdf">PDF / Imprimer</button><button id="new">Vaovao / Nouveau</button><input type="file" id="file" accept=".json" hidden></div>
 <textarea id="extra" rows="3" style="width:100%" placeholder="Andininy hafa / Autres couplets"></textarea>
 <div id="msg" role="status"></div>
+</details>
 </header>
 <main><div id="sheet"><h1 id="ht"></h1><div class="meta"><b id="hk"></b><span id="ha"></span></div><div id="score"></div><div id="verses"></div></div></main>
 <div id="kb">
@@ -38,7 +57,7 @@ h1{margin:0;text-align:center;font-size:22px}.meta{display:flex;justify-content:
 </div>
 <script>
 const $=id=>document.getElementById(id);
-const blank=()=>({title:"",author:"",key:"C",sig:"4/4",tempo:"",extra:"",voices:["S","A","T","B"].map(n=>({n,t:[]}))});
+const blank=()=>({title:"",author:"",key:"C",sig:"4/4",tempo:"",extra:"",per:"3",voices:["S","A","T","B"].map(n=>({n,t:[]}))});
 let S=blank(),v=0,cur=0,dur=4,oct=0,hist=[];
 try{const x=JSON.parse(localStorage.getItem("solfa"));if(x&&x.voices)S=x}catch(e){}
 const say=t=>$("msg").textContent=t;
@@ -66,28 +85,38 @@ function layout(){const[a]=S.sig.split("/").map(Number),M=a*4,ms=[];
 S.voices.forEach((x,vi)=>{let p=0;x.t.forEach((t,i)=>{if(p%M+t.d>M)p+=M-p%M;const m=Math.floor(p/M);(ms[m]=ms[m]||[]).push({vi,i,t,at:p%M});p+=t.d});
 if(vi==v){let q=0;x.t.slice(0,cur).forEach(t=>{if(q%M+t.d>M)q+=M-q%M;q+=t.d});const m=Math.floor(q/M);(ms[m]=ms[m]||[]).push({vi,i:x.t.length,at:q%M,end:cur==x.t.length})}});
 return{M,ms}}
-function render(){for(const k of["title","author","key","sig","tempo","extra"])if($(k).value!==S[k])$(k).value=S[k];
+function render(){for(const k of["title","author","key","sig","tempo","extra","per"])if($(k).value!==S[k])$(k).value=S[k];
 $("ht").textContent=S.title;$("ha").textContent=S.author;$("hk").textContent="DO DIA "+S.key+"  "+S.sig+(S.tempo?"  "+S.tempo:"");$("verses").textContent=S.extra;
-const{M,ms}=layout(),sc=$("score");sc.innerHTML="";
-for(let m=0;m<ms.length;m++){const g=document.createElement("div");g.className="m";g.style.gridTemplateColumns=`${m?"":"auto "}repeat(${M},minmax(9px,1fr))`;
-const off=m?1:2;
-S.voices.forEach((x,vi)=>{if(!m){const e=document.createElement("div");e.className="v";e.textContent=x.n;e.style.gridArea=`${vi+1}/1`;g.append(e)}
-(ms[m]||[]).filter(c=>c.vi==vi&&(c.t||c.end)).forEach(c=>{const e=document.createElement("div"),t=c.t;e.className="c"+(vi==v&&(t?c.i==cur:true)?" cur":"");
-const at=c.at,mid=(S.sig=="4/4"&&at==8)||(S.sig=="6/8"&&at==12);
+const{M,ms}=layout(),sc=$("score");sc.innerHTML="";sc.style.gridTemplateColumns=`repeat(${S.per},minmax(0,1fr))`;
+for(let m=0;m<ms.length;m++){const g=document.createElement("div");g.className="m";g.style.gridTemplateColumns=`repeat(${M},minmax(min-content,1fr))`;g.style.gridTemplateRows=`repeat(${S.voices.length},minmax(27px,auto))`;
+const off=1;
+S.voices.forEach((x,vi)=>{(ms[m]||[]).filter(c=>c.vi==vi&&(c.t||c.end)).forEach(c=>{const e=document.createElement("div"),t=c.t;e.className="c"+(vi==v&&(t?c.i==cur:true)?" cur":"");
+const at=c.at,mid=({"4/4":[8],"5/4":[12],"6/4":[12],"6/8":[12],"9/8":[12,24],"12/8":[12,24,36]}[S.sig]||[]).includes(at);
 const sep=at==0?"":mid?"!":at%4==0?":":at%2==0?".":",";
 e.style.gridArea=`${vi+1}/${at+off}/auto/span ${t?Math.min(t.d,M-at):1}`;
 const i=document.createElement("i");i.textContent=sep;e.append(i);
 if(t){const b=document.createElement("b");b.textContent=t.n+(t.o==1?"’":t.o==-1?"₁":"");const k=document.createElement("em");k.textContent=t.k;const l=document.createElement("small");l.textContent=t.l;e.append(b,k,l)}
 e.onclick=()=>{v=vi;cur=c.i;render()};g.append(e)})});
 sc.append(g)}
-const s=T()[cur]||T()[cur-1];$("lyr").value=s?s.l:"";$("mk").value=s?s.k:"";keys();store()}
+const s=T()[cur]||T()[cur-1];$("lyr").value=s?s.l:"";$("mk").value=s?s.k:"";keys();fit();store()}
 const sel=()=>T()[cur]||T()[cur-1];
 $("lyr").onchange=e=>{const s=sel();if(s){snap();s.l=e.target.value;render()}};
 $("mk").onchange=e=>{const s=sel();if(s){snap();s.k=e.target.value;render()}};
-for(const k of["title","author","key","sig","tempo","extra"])$(k).oninput=e=>{S[k]=e.target.value;render()};
+for(const k of["title","author","key","sig","tempo","extra","per"])$(k).oninput=e=>{S[k]=e.target.value;render()};
 $("save").onclick=()=>{const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([JSON.stringify(S)],{type:"application/json"}));a.download=(S.title||"solfa")+".json";a.click()};
 $("open").onclick=()=>$("file").click();
 $("file").onchange=async e=>{try{const x=JSON.parse(await e.target.files[0].text());if(!Array.isArray(x.voices)||!x.voices.length)throw 0;snap();S={...blank(),...x};v=0;cur=T().length;render();say("Partition ouverte.")}catch(_){say("Ce fichier n’est pas une partition valide.")}e.target.value=""};
+let z=0,last="";
+const fitZ=()=>Math.min(1,(document.documentElement.clientWidth-16)/794);
+function fit(){const k=z||fitZ();$("sheet").style.zoom=k;$("zv").textContent=Math.round(k*100)+" %";document.body.style.paddingBottom=$("kb").offsetHeight+12+"px";
+const id=v+":"+cur+":"+T().length;if(z&&id!=last){const c=document.querySelector(".cur");if(c)c.scrollIntoView({block:"nearest",inline:"nearest"})}last=id}
+const setZ=k=>{z=Math.max(.3,Math.min(3,k));fit()};
+onresize=fit;$("zi").onclick=()=>setZ((z||fitZ())*1.25);$("zo").onclick=()=>setZ((z||fitZ())/1.25);$("zf").onclick=()=>{z=0;fit()};
+let d0=0,z0=1;const gap=e=>Math.hypot(e.touches[0].clientX-e.touches[1].clientX,e.touches[0].clientY-e.touches[1].clientY);
+$("sheet").addEventListener("touchstart",e=>{if(e.touches.length==2){d0=gap(e);z0=z||fitZ()}});
+$("sheet").addEventListener("touchmove",e=>{if(e.touches.length==2&&d0){e.preventDefault();setZ(z0*gap(e)/d0)}},{passive:false});
+$("sheet").addEventListener("touchend",()=>d0=0);
+for(const[el,f]of[["ht","title"],["ha","author"],["hk","key"]])$(el).onclick=()=>{document.querySelector("details").open=true;$(f).focus()};
 $("pdf").onclick=()=>print();
 $("new").onclick=()=>{if(confirm("Effacer la partition en cours ? Exportez-la d’abord.")){snap();S=blank();v=cur=0;render()}};
 onkeydown=e=>{if(/INPUT|TEXTAREA|SELECT/.test(e.target.tagName)||e.ctrlKey||e.metaKey)return;const k=e.key;
