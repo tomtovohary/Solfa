@@ -74,7 +74,7 @@ h1{font:700 18px system-ui,sans-serif}.meta{margin:4px 0;font-size:14px}#verses{
 <div class="n" id="notes"></div>
 <div id="alts"></div>
 <div id="opts"></div>
-<div><input id="lyr" placeholder="Tononkira / Parole de la note" style="flex:2;min-width:0"><select id="mk" aria-label="Signe" style="flex:1;min-width:0"></select></div>
+<div><input id="lyr" placeholder="Tononkira / Parole de la note" style="flex:2;min-width:0"><select id="mk" aria-label="Signe" style="flex:1;min-width:0"></select><select id="mod" aria-label="Changer de tonalité" style="flex:1;min-width:0"></select></div>
 </div>
 <script>
 const $=id=>document.getElementById(id);
@@ -88,6 +88,10 @@ const T=()=>S.voices[v].t;
 "C Db D Eb E F F# G Ab A Bb B".split(" ").forEach(k=>$("key").add(new Option("DO DIA "+k,k)));
 [["","Signe au-dessus…"],["𝄐","𝄐 point d’orgue"],["^","^ accent"],["D.C.","D.C."],["D.S.1","D.S.1"],["D.S.2","D.S.2"],["$1","$1"],["$2","$2"],["Fin","Fin"],["Rall...","Rall..."],["p","p"],["mp","mp"],["mf","mf"],["f","f"],["ff","ff"],["<","<"],[">",">"],["‖:","‖:"],[":‖",":‖"],["⌒","⌒"],["txt","Texte libre / Dô dia…"],["dbl","Double barre avant (oui/non)"],["pre","Petite note de transition"],["no","Effacer les signes"]].forEach(([a,b])=>$("mk").add(new Option(b,a)));
 const clear=()=>{snap();S.voices.forEach((x,i)=>{if(pick=="all"||i==v)x.t=[]});pick="";cur=0};
+const KEYS="C Db D Eb E F F# G Ab A Bb B".split(" "),NAMES="d di r ri m f fi s si l ta t".split(" ");
+const SEMI={d:0,di:1,ra:1,r:2,ri:3,ma:3,me:3,m:4,f:5,fi:6,se:6,s:7,si:8,le:8,la:8,l:9,li:10,ta:10,te:10,t:11,de:11};
+[["","Dô dia…"],...KEYS.map(k=>[k,"Dô dia "+k]),["no","Retirer le changement"]].forEach(([a,b])=>$("mod").add(new Option(b,a)));
+$("mod").onchange=e=>{const t=sel(),x=e.target.value;e.target.value="";if(!t){say("Saisissez d’abord la première note du nouveau ton.");return}if(x){snap();t.key=x=="no"?"":x;render()}};
 function put(n){snap();if(pick)clear();T().splice(cur,0,{n,o:"drmfslt-".includes(n[0])?oct:0,d:dur,l:"",k:""});cur++;render()}
 function del(){if(pick){clear();render();return}if(!cur)return;snap();T().splice(--cur,1);render()}
 function btn(box,label,fn,on){const b=document.createElement("button");b.textContent=label;if(on)b.className="on";b.onclick=fn;$(box).append(b)}
@@ -115,6 +119,8 @@ $("ht").textContent=S.title;$("ha").textContent=S.author;$("hk").textContent="D�
 const{M,ms}=layout(),sc=$("score");sc.innerHTML="";sc.style.gridTemplateColumns=`repeat(${+S.cols||Math.min(8,Math.max(2,Math.round(15/parseInt(S.sig))))},minmax(0,1fr))`;
 const n=+sc.style.gridTemplateColumns.match(/\d+/)[0],nv=S.voices.length,has=x=>x.t.some(t=>t.l),split=nv>1&&has(S.voices[0])&&S.voices.slice(1).some(has),
 rv=i=>i+2+(split&&i>0?1:0),low=nv+2+(split?1:0),vr=`${rv(0)}/1/${rv(nv-1)+1}`;
+const ch={};ms.forEach((c,m)=>(c||[]).forEach(x=>{if(x.t&&x.t.key)ch[m*M+x.at]=x.t.key}));
+const pv={},done={};let old=S.key;Object.keys(ch).map(Number).sort((a,b)=>a-b).forEach(p=>{pv[p]=((KEYS.indexOf(ch[p])-KEYS.indexOf(old)+18)%12)-6;old=ch[p]});
 for(let m=0;m<ms.length;m++){const g=document.createElement("div");g.className="m";g.style.gridTemplateColumns=`repeat(${M},minmax(min-content,1fr))`;
 if(!(ms[m]||[]).some(c=>c.t))g.classList.add("void");
 const add=(tag,cls,area,text)=>{const e=document.createElement(tag);e.className=cls;e.style.gridArea=area;if(text)e.textContent=text;g.append(e);return e};
@@ -124,9 +130,10 @@ const mid=({"4/4":[8],"5/4":[12],"6/4":[12],"6/8":[12],"9/8":[12,24],"12/8":[12,
 const e=add("div","c"+((pick?t&&(pick=="all"||vi==v):vi==v&&(t?c.i==cur:true))?" cur":"")+(t&&t.u?" u":""),`${rv(vi)}/${col}`);
 const i=document.createElement("i");i.textContent=at==0?"":(mid||at%4==0)?":":at%2==0?".":",";e.append(i);
 e.onclick=()=>{v=vi;cur=c.i;pick="";render()};if(!t)return;
-const b=document.createElement("b"),q=document.createElement("sup");q.textContent=t.p||"";b.append(q,t.n+(t.o==1?"’":t.o==-1?",":"")+(t.d==3?".":""));e.append(b);
+const b=document.createElement("b"),q=document.createElement("sup");const T0=m*M+at;q.textContent=t.p||(pv[T0]!==undefined&&t.n in SEMI?NAMES[(SEMI[t.n]+pv[T0]+12)%12]:"");b.append(q,t.n+(t.o==1?"’":t.o==-1?",":"")+(t.d==3?".":""));e.append(b);
 if(t.k)add("span","sg"+(/^D\.?[CS]/.test(t.k)?" end":/^[𝄐^]$/u.test(t.k)?" mid":""),`1/${col}`,t.k);
 if(t.k=="𝄐")g.lastChild.innerHTML='<svg width="18" height="12" viewBox="0 0 18 12" aria-label="point d’orgue"><path d="M1 11C1-2 17-2 17 11C15 2 3 2 1 11Z" fill="#000"/><circle cx="9" cy="9" r="1.8"/></svg>';
+if(ch[T0]&&!done[T0]){done[T0]=1;const h=add("span","sg"+(at>M/2?" end":""),`1/${col}`,"Dô dia "+ch[T0]);if(t.k)h.style.transform="translateY(-14px)"}
 if(t.b)add("span","dbl",`${rv(0)}/${at+1}/${rv(nv-1)+1}`);
 if(t.l)add("small","",`${split&&vi==0?3:low}/${col}`,t.l.split("/").join("\n"))}));
 add("span","bar l"+(m%n==0?" br":""),vr+"/-1");if(m%n==n-1||m==ms.reduce((a,x,j)=>x&&x.some(c=>c.t)?j:a,0))add("span","bar r",vr+"/-1");
